@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>English Test App</title>
+</head>
+<body>
+
+<h1>English Test App</h1>
+
+<!-- USER NAME -->
+<div id="userSetup">
+  <h3>Enter Your Name</h3>
+  <input type="text" id="username" placeholder="Your name">
+  <button onclick="saveUser()">Continue</button>
+</div>
+
+<hr>
+
+<!-- TEST CREATOR -->
+<div id="creator">
+  <h2>Create Test (Teacher)</h2>
+  <textarea id="testInput" rows="6" cols="40"
+    placeholder="Example:
+MCQ|is,are|is
+FILL|apple"></textarea><br><br>
+
+  <button onclick="generateLink()">Generate Link</button>
+  <p id="link"></p>
+</div>
+
+<hr>
+
+<!-- QUIZ -->
+<div id="quiz"></div>
+
+<p id="result"></p>
+
+<script>
+
+// SAVE USER
+function saveUser() {
+  let name = document.getElementById("username").value;
+  if (!name) return alert("Enter your name");
+
+  localStorage.setItem("currentUser", name);
+  document.getElementById("userSetup").style.display = "none";
+}
+
+// LOAD USER
+function loadUser() {
+  let user = localStorage.getItem("currentUser");
+  if (user) {
+    document.getElementById("userSetup").style.display = "none";
+  }
+}
+
+// GENERATE LINK
+function generateLink() {
+  let data = document.getElementById("testInput").value;
+  let encoded = encodeURIComponent(data);
+  let link = window.location.origin + window.location.pathname + "?test=" + encoded;
+
+  document.getElementById("link").innerHTML =
+    '<a href="' + link + '">' + link + '</a>';
+}
+
+// LOAD TEST FROM LINK
+function loadTest() {
+  let params = new URLSearchParams(window.location.search);
+  let testData = params.get("test");
+
+  if (!testData) return;
+
+  document.getElementById("creator").style.display = "none";
+
+  let decoded = decodeURIComponent(testData);
+  let lines = decoded.split("\n");
+
+  let html = '<form id="quizForm">';
+
+  lines.forEach((line, index) => {
+    let parts = line.split("|");
+
+    if (parts[0] === "MCQ") {
+      let options = parts[1].split(",");
+      html += `<p>${index+1}. Choose correct:</p>`;
+      options.forEach(opt => {
+        html += `<input type="radio" name="q${index}" value="${opt}"> ${opt}<br>`;
+      });
+    }
+
+    if (parts[0] === "FILL") {
+      html += `<p>${index+1}. Fill in blank:</p>`;
+      html += `<input type="text" id="q${index}"><br>`;
+    }
+  });
+
+  html += '<br><button type="button" onclick="submitQuiz()">Submit</button></form>';
+
+  window.correctAnswers = lines.map(line => line.split("|")[2]);
+
+  document.getElementById("quiz").innerHTML = html;
+}
+
+// SUBMIT QUIZ
+function submitQuiz() {
+  let score = 0;
+
+  window.correctAnswers.forEach((ans, i) => {
+    let radio = document.querySelector(`input[name="q${i}"]:checked`);
+    let text = document.getElementById(`q${i}`);
+
+    if (radio && radio.value === ans) score++;
+    if (text && text.value.toLowerCase() === ans) score++;
+  });
+
+  let result = {
+    score: score,
+    total: window.correctAnswers.length,
+    date: new Date().toLocaleString()
+  };
+
+  let user = localStorage.getItem("currentUser") || "guest";
+
+  let allData = JSON.parse(localStorage.getItem("allResults")) || {};
+  if (!allData[user]) allData[user] = [];
+
+  allData[user].push(result);
+
+  localStorage.setItem("allResults", JSON.stringify(allData));
+
+  document.getElementById("result").innerText =
+    "Score: " + score + "/" + window.correctAnswers.length;
+
+  showHistory();
+}
+
+// SHOW HISTORY
+function showHistory() {
+  let user = localStorage.getItem("currentUser") || "guest";
+  let allData = JSON.parse(localStorage.getItem("allResults")) || {};
+  let history = allData[user] || [];
+
+  let html = "<h3>Your Results:</h3>";
+  history.forEach(r => {
+    html += `<p>${r.date} → ${r.score}/${r.total}</p>`;
+  });
+
+  document.getElementById("result").innerHTML += html;
+}
+
+// INIT
+loadUser();
+loadTest();
+
+</script>
+
+</body>
+</html>
